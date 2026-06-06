@@ -1,0 +1,202 @@
+{# ================================================================
+   GTM TWIG SNIPPETS FOR OpenCart 3
+   Each section below shows exactly which file to edit and where.
+   ================================================================ #}
+
+
+{# ----------------------------------------------------------------
+   1. EVERY PAGE — Page load / user data push
+   File: catalog/view/theme/XXXXX/template/common/header.twig
+   Add just AFTER the <body> tag and GTM noscript iframe.
+   ---------------------------------------------------------------- #}
+
+{% if gtm_page_data %}
+<script>
+  window.dataLayer = window.dataLayer || [];
+  window.dataLayer.push({{ gtm_page_data | raw }});
+  // Expose currency for JS events
+  window.gtm_currency = "{{ gtm_page_data | raw | json_decode.currency ?? config_currency }}";
+</script>
+{% endif %}
+
+{# Also include the JS events file in header or footer — pick one place only.
+   Copy gtm-events.js to: catalog/view/theme/XXXXX/view/javascript/gtm-events.js
+   Then add this line inside your <head> or before </body>: #}
+<script src="{{ catalog }}view/javascript/gtm-events.js"></script>
+
+
+{# ----------------------------------------------------------------
+   2. PRODUCT PAGE — view_item
+   File: catalog/view/theme/XXXXX/template/product/product.twig
+   Add before </body> or at end of file.
+   ---------------------------------------------------------------- #}
+
+{% if gtm_view_item %}
+<script>
+  window.dataLayer = window.dataLayer || [];
+  window.dataLayer.push({ ecommerce: null });
+  window.dataLayer.push({{ gtm_view_item | raw }});
+</script>
+{% endif %}
+
+{# On the same product page, add data attributes to the Add to Cart button.
+   Find the button (usually input type="button" id="button-cart") and replace with: #}
+<button type="button"
+  id="button-cart"
+  data-gtm-add-to-cart
+  data-gtm-product-id="{{ product_id }}"
+  data-gtm-item-id="{{ model }}"
+  data-gtm-item-name="{{ name | e('html_attr') }}"
+  data-gtm-item-brand="{{ manufacturer | e('html_attr') }}"
+  data-gtm-price="{{ price_excluding_tax_raw ?? price_raw }}"
+  data-gtm-discount="{{ special_discount_raw ?? '0' }}"
+  data-gtm-affiliation="{{ config_name | e('html_attr') }}"
+  data-gtm-category1=""
+  data-gtm-category2=""
+  data-gtm-category3=""
+  data-gtm-category4=""
+  data-gtm-category5=""
+  data-gtm-variant=""
+  data-gtm-list-id=""
+  data-gtm-list-name=""
+  data-gtm-qty="1"
+  class="btn btn-primary btn-lg btn-block">
+  {{ button_cart }}
+</button>
+
+{# NOTE: price_excluding_tax_raw and special_discount_raw need to be passed from
+   the controller. In product.php the variable $data['price'] is already formatted
+   as a string with currency symbol. You need raw numeric values.
+
+   Add these lines to the view_item OCMOD block (already in install.xml):
+     $data['gtm_price_raw']    = $gtm_net_price;
+     $data['gtm_discount_raw'] = round(($gtm_product['special'] !== false
+                                   ? $gtm_product['price'] - $gtm_product['special']
+                                   : 0), 2);
+   Then use {{ gtm_price_raw }} and {{ gtm_discount_raw }} in the button above.
+#}
+
+
+{# ----------------------------------------------------------------
+   3. CATEGORY PAGE — view_item_list + select_item
+   File: catalog/view/theme/XXXXX/template/product/category.twig
+   Add the view_item_list push before </body>.
+   Add data attributes to each product link in the product loop.
+   ---------------------------------------------------------------- #}
+
+{# view_item_list push — add before </body> #}
+{% if gtm_view_item_list %}
+<script>
+  window.dataLayer = window.dataLayer || [];
+  window.dataLayer.push({ ecommerce: null });
+  window.dataLayer.push({{ gtm_view_item_list | raw }});
+</script>
+{% endif %}
+
+{# select_item — find the product name <a> tag in the product loop and add data attributes.
+   The loop variable is usually `product` — example of the link element: #}
+<a href="{{ product.href }}"
+   data-gtm-select-item
+   data-gtm-index="{{ loop.index0 }}"
+   data-gtm-item-id="{{ product.model }}"
+   data-gtm-item-name="{{ product.name | e('html_attr') }}"
+   data-gtm-item-brand="{{ product.manufacturer | e('html_attr') }}"
+   data-gtm-price="{{ product.price_raw ?? '0' }}"
+   data-gtm-discount="{{ product.discount_raw ?? '0' }}"
+   data-gtm-affiliation="{{ config_name | e('html_attr') }}"
+   data-gtm-list-id="{{ gtm_item_list_id }}"
+   data-gtm-list-name="{{ gtm_item_list_name | e('html_attr') }}"
+   data-gtm-category1=""
+   data-gtm-category2=""
+   data-gtm-category3=""
+   data-gtm-category4=""
+   data-gtm-category5="">
+  {{ product.name }}
+</a>
+
+{# For the category add-to-cart quick buttons (if theme shows them in listing),
+   add the same data-gtm-add-to-cart attributes as shown in section 2 above. #}
+
+
+{# ----------------------------------------------------------------
+   4. CART PAGE — view_cart + remove_from_cart
+   File: catalog/view/theme/XXXXX/template/checkout/cart.twig
+   ---------------------------------------------------------------- #}
+
+{# view_cart push — add before </body> #}
+{% if gtm_view_cart %}
+<script>
+  window.dataLayer = window.dataLayer || [];
+  window.dataLayer.push({ ecommerce: null });
+  window.dataLayer.push({{ gtm_view_cart | raw }});
+</script>
+{% endif %}
+
+{# remove_from_cart — find the remove button in the cart product loop.
+   Add data attributes to the existing remove button. Example: #}
+<button type="button"
+  data-gtm-remove-from-cart
+  data-gtm-index="{{ loop.index0 }}"
+  data-gtm-item-id="{{ product.model }}"
+  data-gtm-item-name="{{ product.name | e('html_attr') }}"
+  data-gtm-item-brand="{{ product.manufacturer | e('html_attr') }}"
+  data-gtm-price="{{ product.price_raw ?? '0' }}"
+  data-gtm-qty="{{ product.quantity }}"
+  data-gtm-discount="0"
+  data-gtm-affiliation="{{ config_name | e('html_attr') }}"
+  data-gtm-variant="{{ product.option | map(o => o.value) | join(', ') | e('html_attr') }}"
+  data-cart-remove="{{ product.cart_id }}"
+  class="btn btn-danger">
+  <i class="fa fa-times-circle"></i>
+</button>
+
+
+{# ----------------------------------------------------------------
+   5. CHECKOUT PAGE — begin_checkout
+   File: catalog/view/theme/XXXXX/template/checkout/checkout.twig
+   Add before </body>.
+   ---------------------------------------------------------------- #}
+
+{% if gtm_begin_checkout %}
+<script>
+  window.dataLayer = window.dataLayer || [];
+  window.dataLayer.push({ ecommerce: null });
+  window.dataLayer.push({{ gtm_begin_checkout | raw }});
+</script>
+{% endif %}
+
+
+{# ----------------------------------------------------------------
+   6. SEARCH PAGE — search + view_item_list
+   File: catalog/view/theme/XXXXX/template/product/search.twig
+   Add before </body>.
+   ---------------------------------------------------------------- #}
+
+{% if gtm_search %}
+<script>
+  window.dataLayer = window.dataLayer || [];
+  window.dataLayer.push({{ gtm_search | raw }});
+  window.dataLayer.push({ ecommerce: null });
+  window.dataLayer.push({{ gtm_view_search_list | raw }});
+</script>
+{% endif %}
+
+
+{# ----------------------------------------------------------------
+   7. NEWSLETTER FORM — generate_lead
+   File: wherever your newsletter form lives in the theme.
+   Usually: catalog/view/theme/XXXXX/template/extension/module/newsletter.twig
+   or common/footer.twig
+   Just add data-gtm-lead-form to the <form> tag:
+   ---------------------------------------------------------------- #}
+
+<form action="{{ action }}" method="post" data-gtm-lead-form>
+  {# ... existing form contents unchanged ... #}
+</form>
+
+
+{# ----------------------------------------------------------------
+   8. ORDER SUCCESS PAGE — purchase (from previous OCMOD)
+   File: catalog/view/theme/XXXXX/template/checkout/success.twig
+   Already covered in gtm_datalayer_purchase — no changes needed here.
+   ---------------------------------------------------------------- #}
